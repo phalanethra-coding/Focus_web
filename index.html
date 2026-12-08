@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Focus</title>
+<style id="css">
+:root{--bg:#f4f5f7;--fg:#1b1f2a;--panel:#fff;--muted:#5f6674;--blue:#2f6bff;--green:#4caf50}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0f19;--fg:#eef1f7;--panel:#171d2b;--muted:#98a2b8}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,"Segoe UI",Roboto,sans-serif}
+body.pipbody{display:block;background:#111a2e}
+.app{width:min(640px,94vw);background:var(--panel);border-radius:28px;overflow:hidden;box-shadow:0 8px 30px #0002}
+[hidden]{display:none!important}
+.ask{padding:48px 24px;text-align:center}
+.ask .big{font-size:56px}.ask h1{margin:4px 0}.ask p{margin:0 0 18px}.ask small{display:block;margin-top:16px;color:var(--muted)}
+.ask form{display:flex;gap:10px;justify-content:center}
+input[type=number]{width:160px;padding:12px;font-size:20px;text-align:center;border-radius:14px;border:1px solid #9aa3b5;background:transparent;color:inherit}
+.btn{font:inherit;font-weight:600;padding:12px 26px;border-radius:999px;border:1px solid #9aa3b5;background:transparent;color:inherit;cursor:pointer}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:hover{filter:brightness(1.1)}
+.card{position:relative;background:#111a2e;color:#fff;padding:34px 24px 24px;text-align:center}
+.card.inpip{min-height:100vh;padding:14px 12px}
+.time{font-size:clamp(52px,17vw,112px);line-height:1;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-2px}
+.pill{display:inline-flex;align-items:center;gap:10px;background:#263047;border-radius:999px;padding:8px 20px;margin:14px 0 18px;font-weight:600}
+.pill i{width:10px;height:10px;border-radius:50%;background:var(--blue)}
+.bar{height:8px;border-radius:4px;background:#3a4358;overflow:hidden;margin-bottom:16px}
+.bar div{height:100%;width:0;background:var(--blue)}
+.segs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:16px}
+.segs span{flex:1;min-width:58px;padding:10px 0;border-radius:8px;background:#2a3347;color:#b0b8c8;font-size:14px}
+.segs .on{background:#fff;color:#000;box-shadow:0 0 0 2px var(--blue)}.segs .past{color:#6b768c}
+.card .btn{min-width:150px}
+.pipbtn{position:absolute;top:14px;right:14px;width:42px;height:42px;padding:0;min-width:0!important;border-radius:50%;border:0;background:#2a3347;color:#fff;font-size:20px;cursor:pointer}
+.inpip .pipbtn{display:none}
+.stats{display:flex;justify-content:space-around;text-align:center;padding:16px;background:var(--bg)}
+.stats span{display:block;font-size:13px;color:var(--muted)}.stats b{font-variant-numeric:tabular-nums}
+.ctl{display:flex;align-items:center;justify-content:space-between;padding:14px 20px}
+.ctl label{display:flex;align-items:center;gap:12px;color:var(--muted);font-weight:600}
+.sw{appearance:none;width:52px;height:30px;border-radius:15px;background:#9aa3b5;position:relative;cursor:pointer;transition:.15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.15s}
+.sw:checked{background:var(--blue)}.sw:checked::after{left:25px}
+.note{padding:0 20px 16px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main class="app">
+  <section id="ask" class="ask">
+    <div class="big">🎯</div>
+    <h1>Focus time</h1>
+    <p>How many minutes do you want to focus?</p>
+    <form id="askf">
+      <input id="mins" type="number" min="1" max="600" placeholder="Minutes" inputmode="numeric" required autofocus>
+      <button class="btn primary">Start</button>
+    </form>
+    <small>A 5-minute break follows every 10 minutes of focus (breaks are added on top). You'll be notified at each change.</small>
+  </section>
+
+  <section id="run" hidden>
+    <div id="stage">
+      <div id="card" class="card">
+        <button id="pip" class="pipbtn" title="Picture in picture">⧉</button>
+        <div id="time" class="time">00:00</div>
+        <div class="pill"><i id="dot"></i><span id="phase"></span></div>
+        <div class="bar"><div id="fill"></div></div>
+        <div id="segs" class="segs"></div>
+        <button id="toggle" class="btn primary">Pause</button>
+      </div>
+    </div>
+    <div class="stats">
+      <div><span>Total Target</span><b id="total">00:00 Min</b></div>
+      <div><span>Elapsed</span><b id="elapsed">00:00</b></div>
+      <div><span>Remaining</span><b id="remain">00:00</b></div>
+    </div>
+    <div class="ctl">
+      <button id="reset" class="btn">Reset</button>
+      <label>Audio Alerts <input id="snd" class="sw" type="checkbox" checked></label>
+    </div>
+    <div class="note">Allow notifications when the browser asks. Use the ⧉ button to float the timer in a small always-on-top window.</div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+// Element references are captured once so updates keep working after #card moves into the Picture-in-Picture window.
+const E = {time:$('time'), dot:$('dot'), phase:$('phase'), fill:$('fill'), segs:$('segs'), toggle:$('toggle'), card:$('card'), stage:$('stage')};
+const FOCUS = 10, BREAK = 5;
+
+/* Plan: the entered time is FOCUS time; a 5 min break follows every 10 min of focus (none after the last block). */
+const makePlan = t => { const o = []; let r = t; while (r > 0) { const f = Math.min(FOCUS, r); o.push({b:0, m:f}); r -= f; if (r > 0) o.push({b:1, m:BREAK}); } return o; };
+let S = {st:'idle', total:0, plan:[], ms:0, acc:0, t0:0, idx:0};
+const elapsed = () => Math.min(S.ms, S.acc + (S.st === 'running' ? Date.now() - S.t0 : 0));
+const locate = e => { let t = 0; for (let k = 0; k < S.plan.length; k++) { const end = t + S.plan[k].m * 60000; if (e < end) return {k, left:end - t - (e - t)}; t = end; } return {k:S.plan.length - 1, left:0, done:true}; };
+const label = k => (S.plan[k].b ? 'Break ' : 'Focus ') + S.plan.slice(0, k + 1).filter(s => s.b === S.plan[k].b).length;
+const mmss = (ms, up) => { const s = up ? Math.ceil(ms / 1000) : Math.floor(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+
+/* Alerts: sound + browser notification */
+let ac;
+function beep() {
+  if (!$('snd').checked || !ac) return;
+  [660, 880].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .22;
+    o.frequency.value = f; o.connect(g); g.connect(ac.destination);
+    g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.start(t); o.stop(t + .21); });
+}
+function alertUser(title, body) {
+  beep();
+  if ('Notification' in window && Notification.permission === 'granted') { try { new Notification(title, {body, silent:true}); } catch (e) {} }
+}
+
+/* Drawing */
+let lastKey = '', V = {prog:0, color:'#2f6bff'};
+function draw() {
+  const e = elapsed(), p = locate(e), done = S.st === 'done', brk = S.plan[p.k].b;
+  const phase = done ? 'Session complete 🎉' : label(p.k) + ' (' + (brk ? 'Break' : 'Focus') + ')' + (S.st === 'paused' ? ' · Paused' : '');
+  E.time.textContent = done ? '00:00' : mmss(p.left, true);
+  E.phase.textContent = phase;
+  V.color = done || brk ? '#4caf50' : '#2f6bff'; V.prog = S.ms ? e / S.ms : 0;
+  E.dot.style.background = V.color; E.fill.style.width = V.prog * 100 + '%';
+  $('elapsed').textContent = mmss(e, false); $('remain').textContent = mmss(S.ms - e, true);
+  E.toggle.textContent = done ? 'New session' : S.st === 'running' ? 'Pause' : 'Start';
+  const key = p.k + '|' + S.st;
+  if (key !== lastKey) { lastKey = key;
+    E.segs.innerHTML = S.plan.map((s, k) => { const past = done || k < p.k; return '<span class="' + (!done && k === p.k ? 'on' : past ? 'past' : '') + '">' + s.m + 'm' + (past ? ' ✓' : '') + '</span>'; }).join(''); }
+  document.title = done ? 'Focus complete' : E.time.textContent + ' · ' + label(p.k);
+  paintCanvas();
+}
+
+/* Clock: a Worker keeps ticking even when the tab is in the background */
+function tick() {
+  if (S.st === 'idle') return;
+  if (S.st === 'running') {
+    const p = locate(elapsed());
+    if (p.done) { S.st = 'done'; S.acc = S.ms; alertUser('Focus session complete 🎉', 'You focused for ' + S.total + ' minutes. Great work!'); }
+    else if (p.k !== S.idx) { S.idx = p.k; const s = S.plan[p.k];
+      alertUser(s.b ? 'Break time ☕' : 'Back to focus 🎯', s.b ? 'Relax for ' + s.m + ' minutes.' : label(p.k) + ' · ' + s.m + ' minutes.'); }
+  }
+  draw();
+}
+try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),250)']))); w.onmessage = tick; w.onerror = () => setInterval(tick, 250); }
+catch (e) { setInterval(tick, 250); }
+
+/* Controls */
+$('askf').onsubmit = e => {
+  e.preventDefault();
+  const n = Math.min(600, parseInt($('mins').value, 10) || 0); if (n < 1) return;
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+  const plan = makePlan(n), ms = plan.reduce((a, s) => a + s.m, 0) * 60000;
+  S = {st:'running', total:n, plan, ms, acc:0, t0:Date.now(), idx:0};
+  $('total').textContent = String(ms / 60000).padStart(2, '0') + ':00 Min';
+  lastKey = ''; $('ask').hidden = true; $('run').hidden = false; draw();
+  alertUser('Focus started 🎯', n + ' minutes of focus, with a ' + BREAK + ' minute break after every ' + FOCUS + '.');
+};
+function toggle() {
+  if (S.st === 'done') return reset();
+  if (S.st === 'running') { S.acc = elapsed(); S.st = 'paused'; }
+  else if (S.st === 'paused') { S.t0 = Date.now(); S.st = 'running'; }
+  draw();
+}
+function reset() {
+  closePip(); S = {st:'idle', total:0, plan:[], ms:0, acc:0, t0:0, idx:0}; document.title = 'Focus';
+  $('run').hidden = true; $('ask').hidden = false; $('mins').value = ''; $('mins').focus();
+}
+E.toggle.onclick = toggle;
+$('reset').onclick = () => { if (S.st === 'done' || confirm('Reset the focus session?')) reset(); };
+
+/* Picture in picture: Document PiP (Chrome/Edge 116+) shows the real timer + Pause button; other browsers get a video-based PiP */
+let pipWin = null, vid = null;
+const cv = document.createElement('canvas'); cv.width = 480; cv.height = 270; const cx = cv.getContext('2d');
+function paintCanvas() {
+  if (!vid) return;
+  cx.fillStyle = '#111a2e'; cx.fillRect(0, 0, 480, 270); cx.textAlign = 'center';
+  cx.fillStyle = '#fff'; cx.font = '600 120px system-ui,sans-serif'; cx.fillText(E.time.textContent, 240, 140);
+  cx.fillStyle = '#b8c2d8'; cx.font = '600 26px system-ui,sans-serif'; cx.fillText(E.phase.textContent, 240, 190);
+  cx.fillStyle = '#3a4358'; cx.fillRect(40, 225, 400, 10); cx.fillStyle = V.color; cx.fillRect(40, 225, 400 * V.prog, 10);
+}
+function closePip() { if (pipWin) pipWin.close(); if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {}); }
+$('pip').onclick = async () => {
+  try {
+    if (window.documentPictureInPicture) {
+      if (pipWin) return pipWin.close();
+      pipWin = await documentPictureInPicture.requestWindow({width:380, height:340});
+      const st = document.createElement('style'); st.textContent = $('css').textContent; pipWin.document.head.append(st);
+      pipWin.document.body.className = 'pipbody'; pipWin.document.body.append(E.card); E.card.classList.add('inpip');
+      pipWin.addEventListener('pagehide', () => { E.stage.append(E.card); E.card.classList.remove('inpip'); pipWin = null; });
+    } else if (document.pictureInPictureEnabled) {
+      if (document.pictureInPictureElement) return document.exitPictureInPicture();
+      vid = document.createElement('video'); vid.muted = true; vid.playsInline = true; vid.srcObject = cv.captureStream(15);
+      paintCanvas(); await vid.play(); await vid.requestPictureInPicture();
+      vid.addEventListener('leavepictureinpicture', () => { vid = null; });
+      if (navigator.mediaSession) { navigator.mediaSession.metadata = new MediaMetadata({title:'Focus timer'});
+        ['play', 'pause'].forEach(a => navigator.mediaSession.setActionHandler(a, () => { if (S.st !== 'done') toggle(); })); }
+    } else alert('Picture in picture is not supported in this browser. Try Chrome or Edge.');
+  } catch (err) { vid = null; alert('Could not open Picture in picture: ' + err.message); }
+};
+addEventListener('pagehide', closePip);
+</script>
+</body>
+</html>

@@ -83,7 +83,7 @@ input[type=number]{width:160px;padding:12px;font-size:20px;text-align:center;bor
 const $ = id => document.getElementById(id);
 // Element references are captured once so updates keep working after #card moves into the Picture-in-Picture window.
 const E = {time:$('time'), dot:$('dot'), phase:$('phase'), fill:$('fill'), segs:$('segs'), toggle:$('toggle'), card:$('card'), stage:$('stage')};
-const FOCUS = 10, BREAK = 5;
+const FOCUS = 20, BREAK = 5;
 
 /* Plan: the entered time is FOCUS time; a 5 min break follows every 10 min of focus (none after the last block). */
 const makePlan = t => { const o = []; let r = t; while (r > 0) { const f = Math.min(FOCUS, r); o.push({b:0, m:f}); r -= f; if (r > 0) o.push({b:1, m:BREAK}); } return o; };
